@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," />
+  <title>Terracotta &amp; Dew — Spring Garden</title>
+  <style>
+    :root {
+      --cream: #f7f0df;
+      --parchment: #efe3c8;
+      --ink: #2c2116;
+      --muted: #6e5945;
+      --terracotta: #c8643c;
+      --terracotta-dark: #9c4726;
+      --sage: #3f6645;
+      --gold: #d99b26;
+      --panel: rgba(248, 241, 224, 0.96);
+      --border: #cbb58e;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #4f613d;
+      color: var(--ink);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      user-select: none;
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    .top-bar {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 14px;
+      background: var(--cream);
+      border-bottom: 2px solid var(--border);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+      z-index: 4;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--terracotta-dark);
+      letter-spacing: -0.01em;
+    }
+    .brand .day-line {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--sage);
+    }
+
+    .calendar-strip {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(36px, 1fr));
+      gap: 4px;
+    }
+    .cal-day {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 3px 2px;
+      border-radius: 6px;
+      border: 1px solid #d5c19c;
+      background: #faf4e6;
+      font-size: 10px;
+      line-height: 1.1;
+    }
+    .cal-day .cal-num { font-weight: 800; color: var(--ink); }
+    .cal-day .cal-tag { font-weight: 600; color: var(--muted); font-size: 9px; }
+    .cal-day.past { opacity: 0.48; background: #e8dec8; }
+    .cal-day.rainy { border-color: #7daed6; background: #e8f3fc; }
+    .cal-day.festival { border-color: #d99b26; background: #fff3cf; }
+    .cal-day.festival .cal-tag { color: #9c5b0b; font-weight: 800; }
+    .cal-day.active {
+      border: 2px solid var(--terracotta);
+      background: #ffe9d6;
+      transform: translateY(-1px);
+      box-shadow: 0 2px 4px rgba(156, 71, 38, 0.25);
+    }
+
+    .top-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .stat-pill {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      padding: 3px 9px;
+      border-radius: 8px;
+      background: var(--parchment);
+      border: 1px solid var(--border);
+      min-width: 64px;
+    }
+    .stat-pill span { font-size: 9px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); font-weight: 700; }
+    .stat-pill b { font-size: 14px; color: var(--ink); }
+
+    .action-btn {
+      border: 1.5px solid var(--terracotta-dark);
+      background: var(--terracotta);
+      color: #fffaf0;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 7px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .action-btn.secondary {
+      background: var(--sage);
+      border-color: #2b4a30;
+    }
+    .action-btn.active { outline: 2px solid #ffe082; }
+
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    #gardenCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+
+    .bottom-dock {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 6px 14px 8px;
+      background: var(--cream);
+      border-top: 2px solid var(--border);
+      z-index: 4;
+    }
+    .dock-status {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dock-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .dock-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .dock-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      padding: 5px 18px 4px 8px;
+      border-radius: 8px;
+      border: 1.5px solid var(--border);
+      background: #fbf6ea;
+      color: var(--ink);
+      cursor: pointer;
+      min-width: 82px;
+      text-align: left;
+    }
+    .dock-btn.active {
+      border-color: var(--terracotta);
+      background: #ffe7d1;
+      box-shadow: 0 0 0 2px rgba(200, 100, 60, 0.25);
+    }
+    .dock-btn.empty { opacity: 0.55; }
+    .dock-btn .hotkey {
+      position: absolute;
+      top: 3px;
+      right: 5px;
+      font-size: 9px;
+      font-weight: 800;
+      color: var(--muted);
+    }
+    .dock-btn .btn-main { font-size: 11.5px; font-weight: 700; display: flex; align-items: center; gap: 4px; }
+    .dock-btn .btn-sub { font-size: 9.5px; color: var(--muted); font-weight: 600; }
+    .swatch {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      border: 1px solid rgba(0, 0, 0, 0.25);
+    }
+    .seed-btn { min-width: 92px; padding-left: 8px; padding-right: 18px; }
+    .seed-btn .swatch { position: absolute; left: 8px; top: 8px; }
+    .seed-btn .btn-main { padding-left: 13px; }
+
+    .harvest-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: var(--parchment);
+      border: 1px solid var(--border);
+    }
+    .basket-chip {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 11px;
+      color: var(--muted);
+      padding: 2px 5px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.55);
+    }
+    .basket-chip.has-items {
+      color: var(--ink);
+      font-weight: 700;
+      background: #fff7dc;
+      border: 1px solid #d9b65b;
+    }
+    .sell-all-btn {
+      border: none;
+      background: #d99b26;
+      color: #2c1c05;
+      font-weight: 800;
+      font-size: 11px;
+      padding: 5px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .sell-all-btn:disabled { opacity: 0.45; cursor: default; }
+
+    .market-drawer {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      bottom: 12px;
+      width: 410px;
+      background: var(--panel);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+      display: none;
+      flex-direction: column;
+      z-index: 6;
+      overflow: hidden;
+    }
+    .market-drawer.open { display: flex; }
+    .drawer-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      background: var(--parchment);
+      border-bottom: 1.5px solid var(--border);
+    }
+    .drawer-header h2 { margin: 0; font-size: 15px; color: var(--terracotta-dark); }
+    .close-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .market-body {
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+    }
+    .market-section-title { font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--muted); }
+    .market-row {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: #fffaf0;
+      border: 1px solid #decba8;
+    }
+    .market-name { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+    .market-note { font-size: 11px; color: var(--muted); }
+    .market-actions { display: flex; gap: 6px; }
+    .mkt-btn {
+      flex: 1;
+      border: 1px solid var(--sage);
+      background: var(--sage);
+      color: #fff;
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mkt-btn.sell { background: #c5841d; border-color: #9e6710; }
+    .mkt-btn:disabled { opacity: 0.45; cursor: default; }
+    .fair-pill {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #ffe082;
+      color: #694100;
+    }
+
+    .day-modal {
+      position: absolute;
+      inset: 0;
+      background: rgba(26, 20, 14, 0.56);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 8;
+    }
+    .day-modal.open { display: flex; }
+    .day-modal-card {
+      width: 430px;
+      background: var(--cream);
+      border: 2.5px solid var(--terracotta);
+      border-radius: 16px;
+      padding: 20px 22px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+      text-align: center;
+    }
+    .modal-kicker { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--terracotta); }
+    .day-modal-card h2 { margin: 4px 0; font-size: 22px; }
+    .modal-sub { margin: 0 0 14px; font-size: 13px; color: var(--muted); }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .summary-stat {
+      background: #fff9ec;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .summary-stat span { font-size: 10px; color: var(--muted); font-weight: 700; }
+    .summary-stat b { font-size: 16px; color: var(--ink); }
+    .forecast-banner {
+      background: #eef6ea;
+      border: 1px solid #9dc396;
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 12.5px;
+      margin-bottom: 14px;
+      color: #254229;
+    }
+    .primary-btn {
+      width: 100%;
+      border: none;
+      background: var(--terracotta);
+      color: #fff;
+      font-weight: 800;
+      font-size: 14px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <h1>Terracotta &amp; Dew</h1>
+        <span class="day-line"><span id="dayLabel">Spring Day 1/12</span> · <span id="weatherLabel">Warm Sun</span></span>
+      </div>
+      <div class="calendar-strip" id="calendarStrip"></div>
+      <div class="top-right">
+        <div class="stat-pill"><span>Coins</span><b id="coinsValue">48g</b></div>
+        <div class="stat-pill"><span>Energy</span><b id="energyValue">28/28</b></div>
+        <button class="action-btn secondary" id="marketBtn">Market (M)</button>
+        <button class="action-btn" id="endDayBtn">End Day (E)</button>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <canvas id="gardenCanvas"></canvas>
+
+      <aside class="market-drawer" id="marketDrawer">
+        <div class="drawer-header">
+          <h2>Seed &amp; Harvest Market</h2>
+          <button class="close-btn" id="closeMarketBtn">Close</button>
+        </div>
+        <div class="market-body" id="marketBody"></div>
+      </aside>
+
+      <div class="day-modal" id="dayModal">
+        <div class="day-modal-card" id="dayModalCard"></div>
+      </div>
+    </main>
+
+    <footer class="bottom-dock">
+      <div class="dock-status" id="statusBar"></div>
+      <div class="dock-row">
+        <div class="dock-group" id="toolsDock"></div>
+        <div class="dock-group" id="seedsDock"></div>
+        <div class="harvest-group" id="harvestDock"></div>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
